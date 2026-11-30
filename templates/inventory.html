@@ -1,0 +1,863 @@
+{% extends "base.html" %}
+
+{% block menu %}
+   <a href="/logout" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Logout</a>
+    <a href="/main" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Main</a>
+    <a href="/inventory" class="bg-white/25 px-4 py-1.5 rounded-full transition">Inventory</a>
+    <a href="/sales" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Sales</a>
+{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+
+    <!-- Top Action & Filter Toolbar -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+        <div class="flex items-center space-x-2.5">
+            <button type="button" onclick="openAddModal()"
+                    class="bg-[#199687] hover:bg-[#137a6e] text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm cursor-pointer">
+                + Add product
+            </button>
+            <button type="button" onclick="openScanQrModal()"
+                    class="border border-[#199687] text-[#199687] hover:bg-[#e6f4f1] text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer">
+                Scan QR
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <select id="filterCategory" onchange="filterInventory()"
+                    class="px-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#199687]">
+                <option value="">All categories</option>
+                <option value="Noodles">Noodles</option>
+                <option value="Drinks">Drinks</option>
+                <option value="Sachets">Sachets</option>
+                <option value="Snacks">Snacks</option>
+                <option value="Fresh">Fresh</option>
+                <option value="Canned Goods">Canned Goods</option>
+                <option value="Others">Others</option>
+            </select>
+
+            <select id="filterStock" onchange="filterInventory()"
+                    class="px-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#199687]">
+                <option value="">Any stock</option>
+                <option value="in">In stock (&gt; 10)</option>
+                <option value="low">Low stock (1 - 10)</option>
+                <option value="out">Out of stock (0)</option>
+            </select>
+
+            <input type="text" id="filterSearch" onkeyup="filterInventory()"
+                   placeholder="Filter table..."
+                   class="px-3.5 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+        </div>
+    </div>
+
+    <!-- INVENTORY TABLE -->
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-[#e6f4f1] text-gray-700 text-xs font-semibold">
+                    <th class="py-3 px-4 rounded-l-xl">ID</th>
+                    <th class="py-3 px-4">Product ID</th>
+                    <th class="py-3 px-4">Photo</th>
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4">Price</th>
+                    <th class="py-3 px-4">Stock</th>
+                    <th class="py-3 px-4 rounded-r-xl text-center">Control</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 text-xs">
+                {% for product in plist %}
+                <tr class="inv-row hover:bg-[#f6fbfa] transition"
+                    id="row-{{ product.product_id }}"
+                    data-category="{{ product.category }}"
+                    data-stock="{{ product.stock }}"
+                    data-search="{{ product.product_id|lower }} {{ product.name|lower }} {{ product.category|lower }}"
+                    data-product-id="{{ product.product_id }}"
+                    data-name="{{ product.name }}"
+                    data-sold-by="{{ product.sold_by }}"
+                    data-price="{{ product.price }}"
+                    data-image="{{ url_for('static', filename=product.image) if product.image else '' }}">
+
+                    <td class="py-3.5 px-4 text-gray-500">{{ product.id }}</td>
+                    <td class="py-3.5 px-4 font-medium text-gray-700">{{ product.product_id }}</td>
+                    <td class="py-3.5 px-4">
+                        {% if product.image %}
+                            <img src="{{ url_for('static', filename=product.image) }}" class="w-9 h-9 rounded-lg object-cover bg-gray-100" />
+                        {% else %}
+                            <div class="w-9 h-9 rounded-lg bg-[#faf7f2] flex items-center justify-center text-gray-400 font-bold">
+                                {{ product.name[0] }}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td class="py-3.5 px-4 font-semibold text-gray-800">{{ product.name }}</td>
+                    <td class="py-3.5 px-4 text-gray-600">{{ product.category }}</td>
+                    <td class="py-3.5 px-4 font-semibold text-gray-800">&#8369;{{ "%.2f"|format(product.price) }}</td>
+                    <td class="py-3.5 px-4 font-semibold text-gray-700">{{ product.stock }}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="flex items-center justify-center space-x-1.5">
+                            <a href="/deleteproduct/{{ product.product_id }}"
+                            onclick="return confirm('Delete {{ product.name }}?');"
+                            title="Delete"
+                            class="w-7 h-7 flex items-center justify-center border border-gray-200 hover:border-red-400 hover:text-red-500 rounded-lg text-gray-500 transition">
+                                <img src="{{ url_for('static', filename='icons/delete.svg') }}" alt="Delete" class="w-3.5 h-3.5" />
+                            </a>
+                            <button type="button"
+                                    onclick="openEditFromRow('{{ product.product_id }}')"
+                                    title="Edit"
+                                    class="w-7 h-7 flex items-center justify-center border border-gray-200 hover:border-[#199687] hover:text-[#199687] rounded-lg text-gray-500 transition cursor-pointer">
+                                <img src="{{ url_for('static', filename='icons/edit.svg') }}" alt="Edit" class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-gray-400 py-12">
+                        No products yet. Click <b>+ Add product</b> to register your first item.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ADD PRODUCT MODAL -->
+
+<div id="addModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden my-8">
+        <div class="bg-[#199687] text-white px-6 py-3.5 flex items-center justify-between">
+            <span class="text-sm font-bold">Add product</span>
+            <button type="button" onclick="closeAddModal()" class="text-white/80 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <form action="/addproduct" method="POST" enctype="multipart/form-data" class="p-6">
+            <input type="hidden" name="image" id="add_image_base64" />
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                <div class="md:col-span-7 space-y-3.5">
+
+                    
+                    <div class="border-2 border-dashed border-[#49a89c]/60 bg-[#f6fbfa] rounded-xl p-4 text-center">
+                        <!-- FILE UPLOADERRRR -->
+                        <div id="add_upload_box">
+                            <p class="text-xs font-semibold text-gray-700">Upload image</p>
+                            <p class="text-[11px] text-gray-400 mb-2.5">PNG or JPG, or snap via webcam</p>
+                            <div class="flex items-center justify-center space-x-2">
+                                <label class="bg-white border border-gray-200 hover:border-[#199687] text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer shadow-2xs">
+                                    Choose file
+                                    <input type="file" name="image_file" id="add_image_file" accept="image/png, image/jpeg" onchange="previewAddFile(this)" class="hidden" />
+                                </label>
+                                <button type="button" onclick="startAddWebcam()"
+                                        class="bg-[#199687] hover:bg-[#137a6e] text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+                                    Use webcam
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="add_webcam_box" class="hidden space-y-2">
+                            <div id="add_camera" class="w-[260px] h-[195px] mx-auto rounded-lg overflow-hidden bg-gray-200"></div>
+                            <div class="flex items-center justify-center space-x-2">
+                                <button type="button" onclick="snapAddWebcam()"
+                                        class="bg-[#199687] text-white text-xs font-semibold px-3 py-1 rounded-lg cursor-pointer">
+                                    Snap
+                                </button>
+                                <button type="button" onclick="stopAddWebcam()"
+                                        class="bg-gray-200 text-gray-700 text-xs font-semibold px-3 py-1 rounded-lg cursor-pointer">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BARCODE SCANNER -->
+                    <div id="add_barcode_box" class="hidden bg-[#49a89c] rounded-xl p-2">
+                        <div id="add_barcode_reader" class="w-full rounded-lg overflow-hidden"></div>
+                        <button type="button" onclick="stopAddBarcodeScanner()" class="mt-1.5 w-full bg-white text-gray-700 text-xs font-semibold py-1 rounded-lg cursor-pointer">
+                            Close scanner
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Product ID (or Wrapper Barcode)</label>
+                        <div class="flex space-x-2">
+                            <input type="text" name="product_id" id="add_product_id" oninput="syncAddPreview()" placeholder="e.g. 1005 or 4800016644801" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                            <button type="button" onclick="startAddBarcodeScanner()" title="Scan product barcode"
+                                    class="px-3 py-2 border border-[#199687] text-[#199687] hover:bg-[#e6f4f1] rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer">
+                                Scan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Name</label>
+                        <input type="text" name="name" id="add_name" oninput="syncAddPreview()" placeholder="Lucky Me Pancit Canton" required
+                               class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Category</label>
+                            <select name="category" id="add_category" required
+                                    class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#199687]">
+                                <option value="Noodles">Noodles</option>
+                                <option value="Drinks">Drinks</option>
+                                <option value="Sachets">Sachets</option>
+                                <option value="Snacks">Snacks</option>
+                                <option value="Fresh">Fresh</option>
+                                <option value="Canned Goods">Canned Goods</option>
+                                <option value="Others">Others</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Sold by</label>
+                            <input type="text" name="sold_by" id="add_sold_by" placeholder="Per piece (tingi)" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Price (&#8369;)</label>
+                            <input type="number" step="0.01" min="0" name="price" id="add_price" oninput="syncAddPreview()" placeholder="16.00" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Stock</label>
+                            <input type="number" min="0" name="stock" id="add_stock" oninput="syncAddPreview()" placeholder="40" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Live Preview & Generated QR Code -->
+                <div class="md:col-span-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="bg-[#faeed9] rounded-xl h-40 flex items-center justify-center overflow-hidden p-3">
+                            <img id="add_preview_img" src="" class="hidden max-h-full max-w-full object-contain rounded-lg" />
+                            <span id="add_preview_placeholder" class="text-xs text-gray-400">No photo selected</span>
+                        </div>
+
+                        <div class="space-y-1.5 text-xs">
+                            <div class="flex justify-between bg-[#e6f4f1] px-3 py-1.5 rounded-lg">
+                                <span class="text-gray-600">Product ID</span>
+                                <span id="prev_add_id" class="font-bold text-gray-800">-</span>
+                            </div>
+                            <div class="flex justify-between px-3 py-1">
+                                <span class="text-gray-600">Name</span>
+                                <span id="prev_add_name" class="font-semibold text-gray-800 truncate max-w-[140px]">-</span>
+                            </div>
+                            <div class="flex justify-between bg-[#e6f4f1] px-3 py-1.5 rounded-lg">
+                                <span class="text-gray-600">Price</span>
+                                <span id="prev_add_price" class="font-bold text-gray-800">&#8369;0.00</span>
+                            </div>
+                            <div class="flex justify-between px-3 py-1">
+                                <span class="text-gray-600">Stock</span>
+                                <span id="prev_add_stock" class="font-semibold text-gray-800">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Live Generated QR Code -->
+                        <div class="flex items-center space-x-3 pt-2">
+                            <div id="add_qrcode" class="p-2 bg-white border border-gray-200 rounded-xl flex items-center justify-center min-w-[76px] min-h-[76px]"></div>
+                            <div>
+                                <p class="text-[11px] text-gray-500 leading-snug">
+                                    QR code is generated from the Product ID
+                                </p>
+                                <button type="button" onclick="downloadQr('add_qrcode', document.getElementById('add_product_id').value)"
+                                        class="mt-1 text-[11px] font-semibold text-[#199687] hover:underline cursor-pointer">
+                                    Download QR
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-2">
+                        <button type="button" onclick="closeAddModal()"
+                                class="border border-gray-300 text-gray-600 text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="bg-[#1b9c69] hover:bg-[#158055] text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-sm cursor-pointer">
+                            Save
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL EDIT PRODUCT -->
+
+<div id="editModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden my-8">
+        <div class="bg-[#199687] text-white px-6 py-3.5 flex items-center justify-between">
+            <span class="text-sm font-bold">Edit product</span>
+            <button type="button" onclick="closeEditModal()" class="text-white/80 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <form action="/updateproduct" method="POST" enctype="multipart/form-data" class="p-6">
+            <input type="hidden" name="image" id="edit_image_base64" />
+            <input type="hidden" name="remove_image" id="edit_remove_image" value="0" />
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                <div class="md:col-span-7 space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Product ID</label>
+                        <input type="text" name="product_id" id="edit_product_id" readonly
+                               class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-gray-100 text-gray-500" />
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Name</label>
+                        <input type="text" name="name" id="edit_name" required
+                               class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Category</label>
+                            <select name="category" id="edit_category" required
+                                    class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#199687]">
+                                <option value="Noodles">Noodles</option>
+                                <option value="Drinks">Drinks</option>
+                                <option value="Sachets">Sachets</option>
+                                <option value="Snacks">Snacks</option>
+                                <option value="Fresh">Fresh</option>
+                                <option value="Canned Goods">Canned Goods</option>
+                                <option value="Others">Others</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Sold by</label>
+                            <input type="text" name="sold_by" id="edit_sold_by" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Price (&#8369;)</label>
+                            <input type="number" step="0.01" min="0" name="price" id="edit_price" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Stock</label>
+                            <input type="number" min="0" name="stock" id="edit_stock" required
+                                   class="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="md:col-span-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div onclick="openPhotoModal()" title="Click to adjust, replace, or remove photo"
+                             class="bg-[#faeed9] rounded-xl h-40 flex flex-col items-center justify-center overflow-hidden p-3 cursor-pointer hover:ring-2 hover:ring-[#199687] transition relative group">
+                            <img id="edit_preview_img" src="" class="hidden max-h-full max-w-full object-contain rounded-lg" />
+                            <span id="edit_preview_placeholder" class="text-xs text-gray-400">No photo</span>
+                            <span class="mt-1.5 text-[10px] font-semibold text-[#199687] bg-white/90 px-2.5 py-0.5 rounded-full shadow-2xs">
+                                Edit photo
+                            </span>
+                        </div>
+
+                        <div class="flex items-center space-x-3 pt-1">
+                            <div id="edit_qrcode" class="p-2 bg-white border border-gray-200 rounded-xl flex items-center justify-center"></div>
+                            <div>
+                                <p class="text-[11px] text-gray-500 leading-snug">
+                                    Scannable QR code for this product
+                                </p>
+                                <button type="button" onclick="downloadQr('edit_qrcode', document.getElementById('edit_product_id').value)"
+                                        class="mt-1 text-[11px] font-semibold text-[#199687] hover:underline cursor-pointer">
+                                    Download QR
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-2 pt-2">
+                        <button type="button" onclick="closeEditModal()"
+                                class="border border-gray-300 text-gray-600 text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="bg-[#1b9c69] hover:bg-[#158055] text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-sm cursor-pointer">
+                            Save
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL PREVIEW PRODUCT -->
+
+<div id="photoModal" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+        <div class="bg-[#199687] text-white px-5 py-3 flex items-center justify-between">
+            <span class="text-sm font-bold">Product photo</span>
+            <button type="button" onclick="closePhotoModal()" class="text-white/80 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-5 space-y-4">
+           
+            <div class="bg-[#faeed9] rounded-xl h-48 flex items-center justify-center overflow-hidden p-3">
+                <img id="photo_modal_img" src="" class="max-h-40 max-w-40 object-contain transition-transform duration-150" />
+                <div id="photo_modal_camera" class="hidden w-[200px] h-[150px] rounded-lg overflow-hidden"></div>
+            </div>
+
+            
+            <div>
+                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-1">
+                    <span>Zoom</span>
+                    <span id="zoom_val">100%</span>
+                </div>
+                <input type="range" id="photo_zoom" min="0.5" max="2" step="0.1" value="1" oninput="updatePhotoTransform()"
+                       class="w-full accent-[#199687] cursor-pointer" />
+            </div>
+
+            
+            <div>
+                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-1">
+                    <span>Rotate</span>
+                    <span id="rotate_val">0&deg;</span>
+                </div>
+                <input type="range" id="photo_rotate" min="-180" max="180" step="15" value="0" oninput="updatePhotoTransform()"
+                       class="w-full accent-[#199687] cursor-pointer" />
+            </div>
+
+        
+            <div class="flex items-center justify-between pt-2">
+                <div class="flex items-center space-x-1.5">
+                    <label class="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer">
+                        Replace image
+                        <input type="file" accept="image/png, image/jpeg" onchange="replacePhotoFile(this)" class="hidden" />
+                    </label>
+                    <button type="button" onclick="startPhotoModalWebcam()"
+                            class="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer">
+                        Cam
+                    </button>
+                    <button type="button" onclick="removeEditPhoto()"
+                            class="border border-gray-300 hover:border-red-400 hover:text-red-500 text-gray-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer">
+                        Remove
+                    </button>
+                </div>
+
+                <button type="button" id="photo_snap_btn" onclick="snapPhotoModalWebcam()"
+                        class="hidden bg-[#199687] text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+                    Snap
+                </button>
+
+                <button type="button" id="photo_save_btn" onclick="savePhotoEdits()"
+                        class="bg-[#1b9c69] hover:bg-[#158055] text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg cursor-pointer">
+                    Save photo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL SCAN QR-->
+
+<div id="scanQrModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xs overflow-hidden">
+        <div class="bg-[#199687] text-white px-5 py-3 flex items-center justify-between">
+            <span class="text-sm font-bold">Scan product QR</span>
+            <button type="button" onclick="closeScanQrModal()" class="text-white/80 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-5 space-y-3">
+            <div class="bg-[#49a89c] rounded-xl overflow-hidden min-h-[200px] flex items-center justify-center">
+                <div id="inv_qr_reader" class="w-full"></div>
+            </div>
+            <p class="text-[11px] text-gray-500 text-center">
+                Scanned product opens here so you can edit or restock it.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/webcam.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/html5-qrcode.min.js') }}"></script>
+<script>
+let addBarcodeScanner = null;
+let invQrScanner = null;
+
+function stopAllCameras() {
+    try { Webcam.reset(); } catch (e) {}
+    if (addBarcodeScanner) {
+        addBarcodeScanner.stop().catch(() => {});
+        addBarcodeScanner = null;
+    }
+    if (invQrScanner) {
+        invQrScanner.stop().catch(() => {});
+        invQrScanner = null;
+    }
+}
+
+/* ---------------- TABLE FILTERING ---------------- */
+function filterInventory() {
+    const cat = document.getElementById('filterCategory').value;
+    const stockFilter = document.getElementById('filterStock').value;
+    const query = document.getElementById('filterSearch').value.toLowerCase();
+
+    document.querySelectorAll('.inv-row').forEach(row => {
+        const rowCat = row.getAttribute('data-category');
+        const rowStock = parseInt(row.getAttribute('data-stock'));
+        const rowSearch = row.getAttribute('data-search');
+
+        let matchCat = !cat || rowCat === cat;
+        let matchSearch = !query || rowSearch.includes(query);
+        let matchStock = true;
+
+        if (stockFilter === 'in') matchStock = rowStock > 10;
+        else if (stockFilter === 'low') matchStock = rowStock >= 1 && rowStock <= 10;
+        else if (stockFilter === 'out') matchStock = rowStock === 0;
+
+        row.style.display = (matchCat && matchSearch && matchStock) ? '' : 'none';
+    });
+}
+
+function openAddModal() {
+    document.getElementById('addModal').classList.remove('hidden');
+    document.getElementById('addModal').classList.add('flex');
+    syncAddPreview();
+}
+
+function closeAddModal() {
+    stopAllCameras();
+    document.getElementById('add_webcam_box').classList.add('hidden');
+    document.getElementById('add_upload_box').classList.remove('hidden');
+    document.getElementById('add_barcode_box').classList.add('hidden');
+    document.getElementById('addModal').classList.add('hidden');
+    document.getElementById('addModal').classList.remove('flex');
+}
+
+function syncAddPreview() {
+    const pid = document.getElementById('add_product_id').value.trim();
+    const name = document.getElementById('add_name').value.trim();
+    const price = parseFloat(document.getElementById('add_price').value) || 0;
+    const stock = document.getElementById('add_stock').value || "0";
+
+    document.getElementById('prev_add_id').innerText = pid || "-";
+    document.getElementById('prev_add_name').innerText = name || "-";
+    document.getElementById('prev_add_price').innerText = "₱" + price.toFixed(2);
+    document.getElementById('prev_add_stock').innerText = stock;
+
+    const qrBox = document.getElementById('add_qrcode');
+    qrBox.innerHTML = "";
+    if (pid) {
+        new QRCode(qrBox, { text: pid, width: 64, height: 64, colorDark: "#000000", colorLight: "#ffffff" });
+    }
+}
+
+function downloadQr(containerId, productId) {
+    if (!productId) {
+        alert("Enter a Product ID first to generate a QR code.");
+        return;
+    }
+    const canvas = document.querySelector(`#${containerId} canvas`);
+    const img = document.querySelector(`#${containerId} img`);
+    const url = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+    if (!url) return;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `QR_${productId}.png`;
+    a.click();
+}
+
+function previewAddFile(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            document.getElementById('add_image_base64').value = "";
+            const img = document.getElementById('add_preview_img');
+            img.src = e.target.result;
+            img.classList.remove('hidden');
+            document.getElementById('add_preview_placeholder').classList.add('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function startAddWebcam() {
+    document.getElementById('add_upload_box').classList.add('hidden');
+    document.getElementById('add_webcam_box').classList.remove('hidden');
+    Webcam.set({
+        width: 260,
+        height: 195,
+        dest_width: 640,
+        dest_height: 480,
+        image_format: 'jpeg',
+        jpeg_quality: 90
+    });
+    Webcam.attach('#add_camera');
+}
+
+function snapAddWebcam() {
+    Webcam.snap(function(data_uri) {
+        document.getElementById('add_image_base64').value = data_uri;
+        document.getElementById('add_image_file').value = "";
+        const img = document.getElementById('add_preview_img');
+        img.src = data_uri;
+        img.classList.remove('hidden');
+        document.getElementById('add_preview_placeholder').classList.add('hidden');
+        stopAddWebcam();
+    });
+}
+
+function stopAddWebcam() {
+    try { Webcam.reset(); } catch (e) {}
+    document.getElementById('add_webcam_box').classList.add('hidden');
+    document.getElementById('add_upload_box').classList.remove('hidden');
+}
+
+function startAddBarcodeScanner() {
+    document.getElementById('add_barcode_box').classList.remove('hidden');
+    addBarcodeScanner = new Html5Qrcode("add_barcode_reader", {
+        experimentalFeatures: {
+            useBarCodeDetectorIfSupported: true
+        }
+    });
+    addBarcodeScanner.start(
+        { facingMode: "user" },
+        {
+            fps: 15,
+            qrbox: { width: 220, height: 150 },
+            videoConstraints: {
+                facingMode: "user",
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        },
+        (decodedText) => {
+            document.getElementById('add_product_id').value = decodedText.trim();
+            syncAddPreview();
+            stopAddBarcodeScanner();
+        }
+    ).catch(err => alert("Scanner error: " + err));
+}
+
+function stopAddBarcodeScanner() {
+    if (addBarcodeScanner) {
+        addBarcodeScanner.stop().catch(() => {});
+        addBarcodeScanner = null;
+    }
+    document.getElementById('add_barcode_box').classList.add('hidden');
+}
+
+/* ---------------- EDIT PRODUCT MODAL ---------------- */
+function openEditFromRow(productId) {
+    const row = document.getElementById('row-' + productId);
+    if (!row) {
+        alert("Product ID " + productId + " not found in inventory!");
+        return;
+    }
+
+    document.getElementById('edit_product_id').value = row.dataset.productId;
+    document.getElementById('edit_name').value = row.dataset.name;
+    document.getElementById('edit_category').value = row.dataset.category;
+    document.getElementById('edit_sold_by').value = row.dataset.soldBy;
+    document.getElementById('edit_price').value = row.dataset.price;
+    document.getElementById('edit_stock').value = row.dataset.stock;
+    document.getElementById('edit_image_base64').value = "";
+    document.getElementById('edit_remove_image').value = "0";
+
+    const img = document.getElementById('edit_preview_img');
+    const placeholder = document.getElementById('edit_preview_placeholder');
+    if (row.dataset.image) {
+        img.src = row.dataset.image;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+    } else {
+        img.src = "";
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
+
+    const qrBox = document.getElementById('edit_qrcode');
+    qrBox.innerHTML = "";
+    new QRCode(qrBox, { text: row.dataset.productId, width: 72, height: 72 });
+
+    document.getElementById('editModal').classList.remove('hidden');
+    document.getElementById('editModal').classList.add('flex');
+}
+
+function closeEditModal() {
+    stopAllCameras();
+    document.getElementById('editModal').classList.add('hidden');
+    document.getElementById('editModal').classList.remove('flex');
+}
+
+/* ---------------- PRODUCT PHOTO MODAL (ZOOM & ROTATE) ---------------- */
+function openPhotoModal() {
+    const currentImg = document.getElementById('edit_preview_img').src;
+    const modalImg = document.getElementById('photo_modal_img');
+    modalImg.src = currentImg || "";
+    modalImg.classList.remove('hidden');
+    document.getElementById('photo_modal_camera').classList.add('hidden');
+    document.getElementById('photo_snap_btn').classList.add('hidden');
+    document.getElementById('photo_save_btn').classList.remove('hidden');
+
+    document.getElementById('photo_zoom').value = 1;
+    document.getElementById('photo_rotate').value = 0;
+    updatePhotoTransform();
+
+    document.getElementById('photoModal').classList.remove('hidden');
+    document.getElementById('photoModal').classList.add('flex');
+}
+
+function closePhotoModal() {
+    try { Webcam.reset(); } catch (e) {}
+    document.getElementById('photoModal').classList.add('hidden');
+    document.getElementById('photoModal').classList.remove('flex');
+}
+
+function updatePhotoTransform() {
+    const zoom = document.getElementById('photo_zoom').value;
+    const rotate = document.getElementById('photo_rotate').value;
+    document.getElementById('zoom_val').innerText = Math.round(zoom * 100) + "%";
+    document.getElementById('rotate_val').innerText = rotate + "°";
+    document.getElementById('photo_modal_img').style.transform = `scale(${zoom}) rotate(${rotate}deg)`;
+}
+
+function replacePhotoFile(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            document.getElementById('photo_modal_img').src = e.target.result;
+            document.getElementById('photo_zoom').value = 1;
+            document.getElementById('photo_rotate').value = 0;
+            updatePhotoTransform();
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function startPhotoModalWebcam() {
+    document.getElementById('photo_modal_img').classList.add('hidden');
+    document.getElementById('photo_modal_camera').classList.remove('hidden');
+    document.getElementById('photo_snap_btn').classList.remove('hidden');
+    document.getElementById('photo_save_btn').classList.add('hidden');
+
+    Webcam.set({ width: 200, height: 150, dest_width: 640, dest_height: 480, image_format: 'jpeg', jpeg_quality: 90 });
+    Webcam.attach('#photo_modal_camera');
+}
+
+function snapPhotoModalWebcam() {
+    Webcam.snap(function(data_uri) {
+        try { Webcam.reset(); } catch (e) {}
+        document.getElementById('photo_modal_camera').classList.add('hidden');
+        const img = document.getElementById('photo_modal_img');
+        img.src = data_uri;
+        img.classList.remove('hidden');
+        document.getElementById('photo_snap_btn').classList.add('hidden');
+        document.getElementById('photo_save_btn').classList.remove('hidden');
+    });
+}
+
+function removeEditPhoto() {
+    document.getElementById('edit_remove_image').value = "1";
+    document.getElementById('edit_image_base64').value = "";
+    document.getElementById('edit_preview_img').src = "";
+    document.getElementById('edit_preview_img').classList.add('hidden');
+    document.getElementById('edit_preview_placeholder').classList.remove('hidden');
+    closePhotoModal();
+}
+
+function savePhotoEdits() {
+    const img = document.getElementById('photo_modal_img');
+    if (!img.src || img.src === window.location.href) {
+        closePhotoModal();
+        return;
+    }
+
+    const zoom = parseFloat(document.getElementById('photo_zoom').value);
+    const rotate = parseFloat(document.getElementById('photo_rotate').value) * Math.PI / 180;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 400;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rotate);
+    ctx.scale(zoom, zoom);
+
+    const scale = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+
+    const editedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    document.getElementById('edit_image_base64').value = editedDataUrl;
+    document.getElementById('edit_remove_image').value = "0";
+
+    const editImg = document.getElementById('edit_preview_img');
+    editImg.src = editedDataUrl;
+    editImg.classList.remove('hidden');
+    document.getElementById('edit_preview_placeholder').classList.add('hidden');
+    closePhotoModal();
+}
+
+
+function openScanQrModal() {
+    document.getElementById('scanQrModal').classList.remove('hidden');
+    document.getElementById('scanQrModal').classList.add('flex');
+
+    invQrScanner = new Html5Qrcode("inv_qr_reader", {
+        experimentalFeatures: {
+            useBarCodeDetectorIfSupported: true
+        }
+    });
+    invQrScanner.start(
+        { facingMode: "user" },
+        {
+            fps: 15,
+            qrbox: { width: 220, height: 220 },
+            videoConstraints: {
+                facingMode: "user",
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        },
+        (decodedText) => {
+            const scannedId = decodedText.trim();
+            closeScanQrModal();
+            openEditFromRow(scannedId);
+        }
+    ).catch(err => alert("Camera error: " + err));
+}
+
+function closeScanQrModal() {
+    if (invQrScanner) {
+        invQrScanner.stop().catch(() => {});
+        invQrScanner = null;
+    }
+    document.getElementById('scanQrModal').classList.add('hidden');
+    document.getElementById('scanQrModal').classList.remove('flex');
+}
+</script>
+
+<style>
+#add_camera video,
+#photo_modal_camera video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    transform: none !important;
+}
+</style>
+
+{% endblock %}

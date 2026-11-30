@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block menu %}
+    <a href="/logout" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Logout</a>
+    <a href="/main" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Main</a>
+    <a href="/inventory" class="hover:bg-white/15 px-4 py-1.5 rounded-full transition">Inventory</a>
+    <a href="/sales" class="bg-white/25 px-4 py-1.5 rounded-full transition">Sales</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Summary Metrics -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+            <p class="text-xs font-medium text-gray-500">Today's Sales</p>
+            <p class="text-2xl font-extrabold text-[#199687] mt-1">&#8369;{{ "%.2f"|format(today_sales) }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+            <p class="text-xs font-medium text-gray-500">Total Revenue</p>
+            <p class="text-2xl font-extrabold text-gray-800 mt-1">&#8369;{{ "%.2f"|format(total_revenue) }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+            <p class="text-xs font-medium text-gray-500">Completed Orders</p>
+            <p class="text-2xl font-extrabold text-gray-800 mt-1">{{ total_transactions }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+            <p class="text-xs font-medium text-gray-500">Best Seller</p>
+            <p class="text-sm font-bold text-gray-800 mt-2 truncate" title="{{ top_product }}">{{ top_product }}</p>
+        </div>
+    </div>
+
+    <!-- Sales History Table Card -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-base font-bold text-gray-800">Sales History</h2>
+                <p class="text-xs text-gray-400">All completed POS checkouts and reprintable receipts</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <input type="date" id="filterDate" onchange="filterSales()"
+                       class="px-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+
+                <input type="text" id="filterSalesSearch" onkeyup="filterSales()"
+                       placeholder="Search receipt no. or item..."
+                       class="px-3.5 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#199687]" />
+
+                <button type="button" onclick="resetSalesFilter()"
+                        class="border border-gray-200 hover:bg-gray-50 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">
+                    Reset
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#e6f4f1] text-gray-700 text-xs font-semibold">
+                        <th class="py-3 px-4 rounded-l-xl">Receipt No.</th>
+                        <th class="py-3 px-4">Date &amp; Time</th>
+                        <th class="py-3 px-4">Items Sold</th>
+                        <th class="py-3 px-4">Total</th>
+                        <th class="py-3 px-4">Cash</th>
+                        <th class="py-3 px-4">Change</th>
+                        <th class="py-3 px-4 rounded-r-xl text-center">Receipt</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-xs">
+                    {% for sale in sales %}
+                    {% set item_names = sale['items'] | map(attribute='product_name') | join(' ') %}
+                    <tr class="sale-row hover:bg-[#f6fbfa] transition"
+                        data-date="{{ sale['created_at'][:10] }}"
+                        data-search="#{{ '%04d'|format(sale['id']) }} {{ sale['id'] }} {{ item_names|lower }}">
+
+                        <td class="py-3.5 px-4 font-bold text-[#199687]">#{{ "%04d"|format(sale['id']) }}</td>
+                        <td class="py-3.5 px-4 text-gray-600 whitespace-nowrap">{{ sale['created_at'] }}</td>
+                        <td class="py-3.5 px-4 text-gray-700">
+                            {% if sale['items'] %}
+                                <div class="space-y-0.5">
+                                    {% for item in sale['items'] %}
+                                        <div>
+                                            <span class="font-semibold">{{ item['qty'] }}&times;</span> {{ item['product_name'] }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span class="text-gray-400 italic">Legacy transaction (no item breakdown)</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 font-bold text-gray-800">&#8369;{{ "%.2f"|format(sale['total']) }}</td>
+                        <td class="py-3.5 px-4 text-gray-600">&#8369;{{ "%.2f"|format(sale['cash_received']) }}</td>
+                        <td class="py-3.5 px-4 font-semibold text-[#199687]">&#8369;{{ "%.2f"|format(sale['change_amount']) }}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <button type="button" data-sale-id="{{ sale['id'] }}" onclick="openSaleReceipt(Number(this.dataset.saleId))"
+                                    class="sale-receipt-button border border-[#199687] text-[#199687] hover:bg-[#e6f4f1] text-[11px] font-semibold px-3 py-1 rounded-lg transition cursor-pointer">
+                                View / Print
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-gray-400 py-12">
+                            No completed sales yet. Complete a checkout on the <b>Main</b> page to record your first sale.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Reprint Receipt Modal -->
+<div id="saleReceiptModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4">
+    <div id="printableReceipt" class="bg-white rounded-2xl shadow-xl w-full max-w-xs overflow-hidden">
+        <div class="bg-[#199687] text-white px-5 py-3 flex items-center justify-between">
+            <span class="text-sm font-bold">Receipt <span id="modal_receipt_no"></span></span>
+            <button type="button" onclick="closeSaleReceipt()" class="text-white/80 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-5 text-xs space-y-3">
+            <div>
+                <p class="font-bold text-gray-800 text-sm">SariSuki</p>
+                <p class="text-[11px] text-gray-400">Resibo, Balik-balik!</p>
+                <p id="modal_receipt_date" class="text-[10px] text-gray-400 mt-0.5"></p>
+            </div>
+
+            <div id="modal_receipt_items" class="border-t border-b border-gray-100 py-2.5 space-y-1.5"></div>
+
+            <div class="space-y-1">
+                <div class="flex justify-between font-bold text-gray-900">
+                    <span>Total</span>
+                    <span id="modal_receipt_total">&#8369;0.00</span>
+                </div>
+                <div class="flex justify-between text-gray-600">
+                    <span>Cash</span>
+                    <span id="modal_receipt_cash">&#8369;0.00</span>
+                </div>
+                <div class="flex justify-between text-gray-600">
+                    <span>Change</span>
+                    <span id="modal_receipt_change">&#8369;0.00</span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 pt-2">
+                <button type="button" onclick="closeSaleReceipt()"
+                        class="border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold px-4 py-1.5 rounded-lg transition cursor-pointer">
+                    Close
+                </button>
+                <button type="button" onclick="window.print()"
+                        class="bg-[#199687] hover:bg-[#137a6e] text-white font-semibold px-4 py-1.5 rounded-lg transition cursor-pointer">
+                    Print
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="sales-json" type="application/json">{{ sales | tojson }}</script>
+<script>
+const salesData = JSON.parse(document.getElementById('sales-json').textContent || '[]');
+
+function filterSales() {
+    const selectedDate = document.getElementById('filterDate').value;
+    const query = document.getElementById('filterSalesSearch').value.toLowerCase();
+
+    document.querySelectorAll('.sale-row').forEach(row => {
+        const rowDate = row.getAttribute('data-date');
+        const rowSearch = row.getAttribute('data-search');
+
+        const matchDate = !selectedDate || rowDate === selectedDate;
+        const matchSearch = !query || rowSearch.includes(query);
+
+        row.style.display = (matchDate && matchSearch) ? '' : 'none';
+    });
+}
+
+function resetSalesFilter() {
+    document.getElementById('filterDate').value = '';
+    document.getElementById('filterSalesSearch').value = '';
+    filterSales();
+}
+
+function openSaleReceipt(saleId) {
+    const sale = salesData.find(s => s.id === saleId);
+    if (!sale) return;
+
+    document.getElementById('modal_receipt_no').innerText = '#' + String(sale.id).padStart(4, '0');
+    document.getElementById('modal_receipt_date').innerText = sale.created_at;
+    document.getElementById('modal_receipt_total').innerText = '₱' + Number(sale.total).toFixed(2);
+    document.getElementById('modal_receipt_cash').innerText = '₱' + Number(sale.cash_received).toFixed(2);
+    document.getElementById('modal_receipt_change').innerText = '₱' + Number(sale.change_amount).toFixed(2);
+
+    const itemsContainer = document.getElementById('modal_receipt_items');
+    itemsContainer.innerHTML = '';
+
+    if (sale.items && sale.items.length > 0) {
+        sale.items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'flex justify-between text-gray-700';
+            row.innerHTML = `
+                <span>${item.qty} &times; ${item.product_name}</span>
+                <span class="font-medium">&#8369;${Number(item.subtotal).toFixed(2)}</span>
+            `;
+            itemsContainer.appendChild(row);
+        });
+    } else {
+        itemsContainer.innerHTML = '<p class="text-gray-400 italic">No itemized details recorded.</p>';
+    }
+
+    document.getElementById('saleReceiptModal').classList.remove('hidden');
+    document.getElementById('saleReceiptModal').classList.add('flex');
+}
+
+function closeSaleReceipt() {
+    document.getElementById('saleReceiptModal').classList.add('hidden');
+    document.getElementById('saleReceiptModal').classList.remove('flex');
+}
+</script>
+
+<style>
+@media print {
+    @page { margin: 0; }
+    body * { visibility: hidden; }
+    #saleReceiptModal {
+        background: transparent !important;
+        padding: 0 !important;
+        position: static !important;
+    }
+    #printableReceipt, #printableReceipt * { visibility: visible; }
+    #printableReceipt {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: 280px;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        color: #000000 !important;
+    }
+    #printableReceipt button { display: none !important; }
+}
+</style>
+{% endblock %}

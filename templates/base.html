@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="{{ url_for('static', filename='js/tailwindcss.js') }}"></script>
+    <title>SariSuki</title>
+</head>
+<body class="bg-[#faf7f2] text-gray-800 min-h-screen flex flex-col">
+
+
+    <nav class="bg-[#199687] text-white px-6 py-3.5 sticky top-0 z-50 shadow-sm flex items-center justify-between">
+        <a href="/main" class="text-lg font-bold tracking-tight hover:opacity-90">
+            SariSuki
+        </a>
+        <div class="flex items-center space-x-2 text-sm font-medium">
+            {% block menu %}
+            {% endblock %}
+        </div>
+    </nav>
+
+
+    {% block flash_area %}
+        {% with flash_messages = get_flashed_messages() %}
+            {% if flash_messages %}
+                <div class="max-w-md mx-auto w-full px-4 pt-4">
+                    {% for message in flash_messages %}
+                        <div class="bg-[#ffd56b] text-gray-900 font-semibold text-sm text-center py-2.5 px-4 rounded-xl shadow-sm">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+    {% endblock %}
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer class="text-center text-xs text-gray-400 py-4 border-t border-gray-200/70">
+        Copyright &copy; Lee Vincent Laurito & Krysha Español 2026 SariSuki.
+    </footer>
+
+</body>
+</html>
